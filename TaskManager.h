@@ -101,6 +101,24 @@ namespace task {
         }
 
         void update() {
+#if defined(DT3_AB_PILOT)
+            // CAN restart callbacks can add or remove tasks during dispatch.
+            // Hold the current task alive and reacquire its position after
+            // callbacks, since vector growth invalidates every iterator.
+            size_t index = 0;
+            while (index < tasks.size()) {
+                auto task = tasks[index];
+                task->update_recursive();
+                auto current = std::find(tasks.begin(), tasks.end(), task);
+                if (current == tasks.end()) continue;
+                index = static_cast<size_t>(current - tasks.begin());
+                if (task->isStopping() && task->isAutoErase()) {
+                    tasks.erase(current);
+                } else {
+                    ++index;
+                }
+            }
+#else
             auto it = tasks.begin();
             while (it != tasks.end()) {
                 (*it)->update_recursive();
@@ -110,6 +128,7 @@ namespace task {
                     ++it;
                 }
             }
+#endif
         }
         void update(const String& name) {
             auto task = getTaskByName(name);
